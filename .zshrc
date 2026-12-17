@@ -97,3 +97,4 @@ safe_load /usr/share/zsh/plugins/zsh-vim-mode/zsh-vim-mode.plugin.zsh
 # curl -sS https://starship.rs/install.sh | sh
 eval "$(starship init zsh)"
 
+export PATH="$HOME/.local/bin:$PATH"
