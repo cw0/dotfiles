@@ -5,3 +5,8 @@ vimwiki/CNN/**
 .config/nvim/plugin/packer_compiled.lua
 .config/tmux/tmux-client-*.log
 .config/tmux/tmux-server-*.log
+
+# Third-party plugin/framework checkouts managed by their own installers (TPM, oh-my-zsh); not versioned here
+.config/tmux/plugins/
+.config/tmux/.tmux/
+.oh-my-zsh/
