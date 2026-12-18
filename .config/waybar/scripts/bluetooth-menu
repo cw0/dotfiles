@@ -1,0 +1,84 @@
+#!/bin/bash
+# Bluetooth picker for waybar.
+#   default: power toggle, scan, and paired devices
+#   --scan:  nearby devices after a scan; named devices first, unnamed (MAC-only) below a divider
+set -uo pipefail
+
+DIVIDER="──────── no name (MAC only) ────────"
+MAC_RE='^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$'
+
+powered()   { bluetoothctl show | awk '/Powered:/{print $2}'; }
+connected() { bluetoothctl info "$1" 2>/dev/null | grep -q "Connected: yes"; }
+is_mac()    { [[ "$1" =~ $MAC_RE ]]; }
+
+# Print one menu line for a device: "<marker> <name>  [<mac>]"
+line() {
+    local mac=$1 name=$2 mark="  "
+    connected "$mac" && mark="● "
+    echo "$mark$name  [$mac]"
+}
+
+paired_list() {
+    bluetoothctl devices Paired | while read -r _ mac name; do
+        [ -n "$mac" ] || continue
+        line "$mac" "${name:-$mac}"
+    done
+}
+
+scan_list() {
+    local named=() unnamed=() mac name
+    while read -r _ mac name; do
+        [ -n "$mac" ] || continue
+        if [ -z "${name:-}" ] || is_mac "$name"; then
+            unnamed+=("$(line "$mac" "$mac")")
+        else
+            named+=("$(line "$mac" "$name")")
+        fi
+    done < <(bluetoothctl devices)
+
+    printf '%s\n' "${named[@]}"
+    if [ ${#unnamed[@]} -gt 0 ]; then
+        echo "$DIVIDER"
+        printf '%s\n' "${unnamed[@]}"
+    fi
+}
+
+if [ "${1:-}" = "--scan" ]; then
+    bluetoothctl --timeout 8 scan on >/dev/null 2>&1
+    choice=$(scan_list | wofi --dmenu -i -p "Nearby devices") || exit 0
+else
+    menu=()
+    if [ "$(powered)" = "yes" ]; then
+        menu+=("Power off adapter")
+    else
+        menu+=("Power on adapter")
+    fi
+    menu+=("Scan for nearby devices")
+    menu+=("$(paired_list)")
+    choice=$(printf '%s\n' "${menu[@]}" | grep -v '^$' | wofi --dmenu -i -p "Bluetooth") || exit 0
+fi
+
+[ -n "${choice:-}" ] || exit 0
+
+case "$choice" in
+    "$DIVIDER")
+        exit 0 ;;
+    "Power on adapter")
+        bluetoothctl power on >/dev/null ;;
+    "Power off adapter")
+        bluetoothctl power off >/dev/null ;;
+    "Scan for nearby devices")
+        exec "$0" --scan ;;
+    *)
+        mac=$(grep -oE '([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}' <<<"$choice")
+        name=$(sed -E 's/^(● |  )//; s/  \[.*//' <<<"$choice")
+        if connected "$mac"; then
+            timeout 15 bluetoothctl disconnect "$mac" >/dev/null 2>&1 \
+                && notify-send "Bluetooth" "Disconnected $name" \
+                || notify-send "Bluetooth" "Failed to disconnect $name"
+        else
+            timeout 20 bluetoothctl connect "$mac" >/dev/null 2>&1 \
+                && notify-send "Bluetooth" "Connected $name" \
+                || notify-send "Bluetooth" "Failed to connect $name"
+        fi ;;
+esac

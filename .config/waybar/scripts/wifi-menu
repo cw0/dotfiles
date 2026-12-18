@@ -1,0 +1,105 @@
+#!/bin/bash
+# Wi-Fi picker for waybar (NetworkManager).
+#   default: Wi-Fi power toggle, rescan, and saved networks
+#   --scan:  visible networks; saved ones first, new ones below a divider, sorted by signal
+set -uo pipefail
+
+DIVIDER="──────── new networks ────────"
+
+radio_on() { [ "$(nmcli radio wifi)" = "enabled" ]; }
+saved_list() { nmcli -t -f NAME,TYPE connection show | awk -F: '$2=="802-11-wireless"{print $1}'; }
+is_saved()   { saved_list | grep -qxF "$1"; }
+active_ssid(){ nmcli -t -f ACTIVE,SSID device wifi list --rescan no | awk -F: '$1=="yes"{print substr($0,5)}' | head -1; }
+
+# Visible networks as "SSID|SECURITY|SIGNAL|IN_USE", one per SSID, strongest first
+visible_networks() {
+    nmcli -t -f IN-USE,SIGNAL,SECURITY,SSID device wifi list --rescan no |
+    while IFS=: read -r inuse signal sec ssid; do
+        ssid=${ssid//\\:/:}
+        [ -n "$ssid" ] || continue
+        printf '%s|%s|%s|%s\n' "$ssid" "$sec" "$signal" "$inuse"
+    done | sort -t'|' -k3,3nr | awk -F'|' '!seen[$1]++'
+}
+
+format_line() {
+    local ssid=$1 sec=$2 signal=$3 inuse=$4 mark="  " lock=""
+    [ "$inuse" = "*" ] && mark="● "
+    [ "$sec" = "--" ] || [ -z "$sec" ] || lock=" 🔒"
+    printf '%s%s  %s%%%s' "$mark" "$ssid" "$signal" "$lock"
+}
+
+scan_list() {
+    local saved=() fresh=() ssid sec signal inuse
+    while IFS='|' read -r ssid sec signal inuse; do
+        if is_saved "$ssid"; then
+            saved+=("$(format_line "$ssid" "$sec" "$signal" "$inuse")")
+        else
+            fresh+=("$(format_line "$ssid" "$sec" "$signal" "$inuse")")
+        fi
+    done < <(visible_networks)
+
+    printf '%s\n' "${saved[@]}"
+    if [ ${#fresh[@]} -gt 0 ]; then
+        echo "$DIVIDER"
+        printf '%s\n' "${fresh[@]}"
+    fi
+}
+
+saved_menu() {
+    saved_list | while IFS= read -r name; do
+        [ -n "$name" ] || continue
+        if [ "$name" = "$(active_ssid)" ]; then
+            echo "● $name"
+        else
+            echo "  $name"
+        fi
+    done
+}
+
+notify() { notify-send "Wi-Fi" "$1"; }
+
+if [ "${1:-}" = "--scan" ]; then
+    choice=$(scan_list | wofi --dmenu -i -p "Wi-Fi networks") || exit 0
+else
+    menu=()
+    if radio_on; then
+        menu+=("Turn Wi-Fi off")
+    else
+        menu+=("Turn Wi-Fi on")
+    fi
+    menu+=("Scan for networks")
+    menu+=("$(saved_menu)")
+    choice=$(printf '%s\n' "${menu[@]}" | grep -v '^$' | wofi --dmenu -i -p "Wi-Fi") || exit 0
+fi
+
+[ -n "${choice:-}" ] || exit 0
+
+case "$choice" in
+    "$DIVIDER") exit 0 ;;
+    "Turn Wi-Fi on")  nmcli radio wifi on ;;
+    "Turn Wi-Fi off") nmcli radio wifi off ;;
+    "Scan for networks") exec "$0" --scan ;;
+    *)
+        # Strip the marker, the signal/lock suffix, and any leading spaces
+        ssid=$(sed -E 's/^(● |  )//; s/  [0-9]+%.*$//; s/  \[.*//' <<<"$choice")
+        ssid=${ssid%% 🔒}
+
+        if [ "$ssid" = "$(active_ssid)" ]; then
+            nmcli connection down id "$ssid" >/dev/null 2>&1 \
+                && notify "Disconnected from $ssid" || notify "Failed to disconnect from $ssid"
+        elif is_saved "$ssid"; then
+            timeout 30 nmcli connection up id "$ssid" >/dev/null 2>&1 \
+                && notify "Connected to $ssid" || notify "Failed to connect to $ssid"
+        else
+            sec=$(visible_networks | awk -F'|' -v s="$ssid" '$1==s{print $2; exit}')
+            if [ -n "$sec" ] && [ "$sec" != "--" ]; then
+                pass=$(wofi --dmenu --password -p "Password for $ssid" </dev/null) || exit 0
+                [ -n "$pass" ] || exit 0
+                timeout 40 nmcli device wifi connect "$ssid" password "$pass" >/dev/null 2>&1 \
+                    && notify "Connected to $ssid" || notify "Failed to connect to $ssid"
+            else
+                timeout 40 nmcli device wifi connect "$ssid" >/dev/null 2>&1 \
+                    && notify "Connected to $ssid" || notify "Failed to connect to $ssid"
+            fi
+        fi ;;
+esac

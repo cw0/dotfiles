@@ -1,0 +1,85 @@
+{
+    "layer": "top",
+    "position": "top",
+    "height": 30,
+    "spacing": 6,
+    "modules-left": [
+        "hyprland/workspaces",
+        "mpd"
+    ],
+    "modules-center": [
+        "clock"
+    ],
+    "modules-right": [
+        "pulseaudio",
+        "network",
+        "bluetooth",
+        "battery",
+        "tray"
+    ],
+    "hyprland/workspaces": {
+        "format": "{id}",
+        "on-click": "activate"
+    },
+    "clock": {
+        "format": "\uf017 {:%a %b %d  %H:%M}",
+        "tooltip-format": "<tt>{calendar}</tt>"
+    },
+    "mpd": {
+        "format": "{stateIcon} {artist} - {title}",
+        "format-disconnected": "\uf04d mpd off",
+        "format-stopped": "\uf04d stopped",
+        "unknown-tag": "",
+        "state-icons": {
+            "paused": "\uf04c",
+            "playing": "\uf04b"
+        },
+        "on-click": "mpc toggle"
+    },
+    "pulseaudio": {
+        "format": "{icon} {volume}%",
+        "format-muted": "\uf026 muted",
+        "format-icons": {
+            "default": [
+                "\uf026",
+                "\uf027",
+                "\uf028"
+            ]
+        },
+        "on-click": "pavucontrol"
+    },
+    "network": {
+        "interface": "wlan0",
+        "format-wifi": "\uf1eb {essid} ({signalStrength}%)",
+        "format-ethernet": "\uf0e8 {ipaddr}",
+        "format-disconnected": "\uf071 offline",
+        "tooltip-format": "{ifname}: {ipaddr}",
+        "on-click": "~/.config/waybar/scripts/wifi-menu"
+    },
+    "bluetooth": {
+        "format": "\uf293 {status}",
+        "format-connected": "\uf293 {num_connections}",
+        "format-disabled": "",
+        "tooltip-format": "{controller_alias}\t{controller_address}",
+        "on-click": "~/.config/waybar/scripts/bluetooth-menu"
+    },
+    "battery": {
+        "bat": "BAT0",
+        "states": {
+            "warning": 30,
+            "critical": 15
+        },
+        "format": "{icon} {capacity}%",
+        "format-charging": "\uf0e7 {capacity}%",
+        "format-icons": [
+            "\uf244",
+            "\uf243",
+            "\uf242",
+            "\uf241",
+            "\uf240"
+        ]
+    },
+    "tray": {
+        "spacing": 8
+    }
+}

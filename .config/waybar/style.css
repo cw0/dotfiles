@@ -1,0 +1,45 @@
+* {
+    font-family: "JetBrainsMono Nerd Font", sans-serif;
+    font-size: 13px;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+}
+
+window#waybar {
+    background: rgba(30, 30, 46, 0.85);
+    color: #cdd6f4;
+    border-bottom: 2px solid #fab387;
+}
+
+#workspaces button {
+    padding: 0 8px;
+    color: #89b4fa;
+    background: transparent;
+}
+
+#workspaces button.active {
+    color: #fab387;
+}
+
+#clock,
+#mpd,
+#pulseaudio,
+#network,
+#bluetooth,
+#battery,
+#tray {
+    padding: 0 10px;
+}
+
+#battery.warning {
+    color: #f9e2af;
+}
+
+#battery.critical {
+    color: #f38ba8;
+}
+
+#network.disconnected {
+    color: #f38ba8;
+}

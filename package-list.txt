@@ -1,5 +1,6 @@
 alsa-firmware
 alsa-utils
+bluez
 bluez-utils
 brightnessctl
 btop
@@ -10,7 +11,9 @@ docker-compose
 docker-machine
 dunst
 easyeffects
-eww-wayland
+waybar
+mpc
+ttf-jetbrains-mono-nerd
 eza
 fd
 github-cli

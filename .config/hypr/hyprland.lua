@@ -40,8 +40,7 @@ local menu        = "wofi --show drun"
 
 hl.on("hyprland.start", function()
     hl.exec_cmd("swaybg -i " .. home .. "/wallpaper/abstract-cubes.jpg")
-    hl.exec_cmd("eww daemon")
-    hl.exec_cmd("eww -c " .. home .. "/.config/eww/bar open-many bar")
+    hl.exec_cmd("waybar")
     hl.exec_cmd("mpd")
     hl.exec_cmd("dunst")
     hl.exec_cmd("swayosd-server")

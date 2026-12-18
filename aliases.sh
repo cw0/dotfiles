@@ -19,7 +19,7 @@ link_path ".zshenv" "$HOME/.zshenv"
 link_path ".zshaliases" "$HOME/.zshaliases"
 link_path ".vimrc" "$HOME/.vimrc"
 
-link_path ".config/eww" "$HOME/.config/eww"
+link_path ".config/waybar" "$HOME/.config/waybar"
 link_path ".config/kitty" "$HOME/.config/kitty"
 link_path ".config/starship.toml" "$HOME/.config/starship.toml"
 link_path ".config/hypr" "$HOME/.config/hypr"
