@@ -14,6 +14,14 @@ hl.monitor({
     scale    = 1,
 })
 
+-- Fallback for any other display (e.g. when docking)
+hl.monitor({
+    output   = "",
+    mode     = "preferred",
+    position = "auto",
+    scale    = "auto",
+})
+
 hl.workspace_rule({ workspace = "1", monitor = "eDP-1", default = true })
 
 
@@ -36,6 +44,8 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("eww -c " .. home .. "/.config/eww/bar open-many bar")
     hl.exec_cmd("mpd")
     hl.exec_cmd("dunst")
+    hl.exec_cmd("swayosd-server")
+    hl.exec_cmd("hypridle")
 end)
 
 
@@ -43,7 +53,7 @@ end)
 ---- ENVIRONMENT VARIABLES ----
 -------------------------------
 
--- (none set in the original config)
+hl.env("XCURSOR_SIZE", "24")
 
 
 -----------------------
@@ -66,6 +76,18 @@ hl.config({
 
     decoration = {
         rounding = 2,
+
+        blur = {
+            enabled = true,
+            size    = 3,
+            passes  = 1,
+        },
+
+        shadow = {
+            enabled = true,
+            range   = 8,
+            render_power = 3,
+        },
     },
 
     animations = {
@@ -117,6 +139,18 @@ hl.config({
     },
 })
 
+hl.window_rule({
+    match  = { class = "^(pavucontrol|org.gnome.Calculator)$" },
+    float  = true,
+    center = true,
+})
+
+hl.window_rule({
+    match  = { title = "^(Open File|Save File|Choose Files|Save As)$" },
+    float  = true,
+    center = true,
+})
+
 hl.gesture({
     fingers   = 3,
     direction = "horizontal",
@@ -131,18 +165,34 @@ hl.gesture({
 local mainMod = "SUPER"
 
 -- Media keys
-hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("amixer -D pipewire sset Master 5%+"))
-hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("amixer -D pipewire sset Master 5%-"))
-hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("amixer -D pipewire sset Master +1 toggle"))
--- this bind works but the mic mute indicator doesn't
-hl.bind("XF86AudioMicMute",      hl.dsp.exec_cmd("amixer -D pipewire sset Capture +1 toggle"))
-hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl set +5%"))
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%-"))
+-- Volume/brightness go through swayosd so the change shows an on-screen indicator
+hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("swayosd-client --output-volume raise --max-volume 100"))
+hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("swayosd-client --output-volume lower"))
+hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("swayosd-client --output-volume mute-toggle"))
+hl.bind("XF86AudioMicMute",      hl.dsp.exec_cmd("swayosd-client --input-volume mute-toggle"))
+hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("swayosd-client --brightness raise"))
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("swayosd-client --brightness lower"))
 hl.bind("XF86AudioMedia",        hl.dsp.exec_cmd("playerctl play-pause"))
 hl.bind("XF86AudioPlay",         hl.dsp.exec_cmd("playerctl play-pause"))
 hl.bind("XF86AudioStop",         hl.dsp.exec_cmd("playerctl stop"))
 hl.bind("XF86AudioPrev",         hl.dsp.exec_cmd("playerctl previous"))
 hl.bind("XF86AudioNext",         hl.dsp.exec_cmd("playerctl next"))
+
+-- Screenshots are saved to ~/Pictures/Screenshots and copied to the clipboard
+local shotDir = "~/Pictures/Screenshots"
+local function screenshot(region)
+    local grab = region and "grim -g \"$(slurp)\" \"$f\"" or "grim \"$f\""
+    return hl.dsp.exec_cmd("sh -c 'mkdir -p " .. shotDir .. " && f=" .. shotDir .. "/$(date +%F_%H-%M-%S).png && " .. grab .. " && wl-copy < \"$f\"'")
+end
+
+-- Print: full screen. Shift+Print: select a region (needs slurp).
+hl.bind("Print",               screenshot(false))
+hl.bind("SHIFT + Print",       screenshot(true))
+
+-- Confirm before destructive session actions (wofi dmenu: pick Yes to proceed)
+local function confirm(prompt, cmd)
+    return hl.dsp.exec_cmd("sh -c 'printf \"No\\nYes\\n\" | wofi --dmenu -p \"" .. prompt .. "\" | grep -qx Yes && " .. cmd .. "'")
+end
 
 -- Apps and session
 hl.bind(mainMod .. " + T",           hl.dsp.exec_cmd(terminal))
@@ -151,12 +201,18 @@ hl.bind(mainMod .. " + D",           hl.dsp.exec_cmd("discord"))
 hl.bind(mainMod .. " + SHIFT + S",   hl.dsp.exec_cmd("steam"))
 hl.bind(mainMod .. " + S",           hl.dsp.exec_cmd("spotify"))
 hl.bind(mainMod .. " + SHIFT + Q",   hl.dsp.window.close())
-hl.bind(mainMod .. " + M",           hl.dsp.exit())
+hl.bind(mainMod .. " + M",           confirm("Exit Hyprland?", "hyprctl dispatch exit"))
 hl.bind(mainMod .. " + E",           hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + F",           hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mainMod .. " + SHIFT + F",   hl.dsp.window.fullscreen({ action = "toggle" }))
 hl.bind(mainMod .. " + SPACE",       hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + P",           hl.dsp.window.pseudo())
-hl.bind(mainMod .. " + SHIFT + R",   hl.dsp.exec_cmd("reboot"))
+hl.bind(mainMod .. " + SHIFT + R",   confirm("Reboot?", "reboot"))
+hl.bind(mainMod .. " + L",           hl.dsp.exec_cmd("hyprlock"))
+
+-- Notifications (dunst)
+hl.bind(mainMod .. " + X",           hl.dsp.exec_cmd("dunstctl close"))
+hl.bind(mainMod .. " + SHIFT + X",   hl.dsp.exec_cmd("dunstctl history-pop"))
 
 -- Move focus with mainMod + arrow keys and hjkl
 hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
